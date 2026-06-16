@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2026 World Cup Family Pool</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Arial, sans-serif; background: #f4f4f4; color: #222; padding: 16px; max-width: 800px; margin: 0 auto; }
+.header { background: #1a5c2a; color: #FFD700; padding: 16px 20px; border-radius: 12px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; }
+.header h1 { font-size: 18px; font-weight: bold; }
+.header .sub { font-size: 12px; color: rgba(255,255,255,0.7); margin-top: 2px; }
+.refresh-btn { background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); color: #fff; border-radius: 8px; padding: 6px 14px; font-size: 12px; cursor: pointer; }
+.refresh-btn:hover { background: rgba(255,255,255,0.25); }
+.status-bar { font-size: 12px; color: #555; margin-bottom: 12px; padding: 8px 12px; background: #eee; border-radius: 8px; display: flex; align-items: center; gap: 8px; }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; background: #4caf50; flex-shrink: 0; }
+.status-dot.loading { background: #ff9800; }
+.status-dot.error { background: #f44336; }
+.tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid #ddd; }
+.tab { padding: 8px 16px; font-size: 13px; cursor: pointer; border-bottom: 2px solid transparent; color: #777; }
+.tab.active { color: #1a5c2a; border-bottom-color: #1a5c2a; font-weight: bold; }
+table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 10px; overflow: hidden; }
+th { font-size: 11px; font-weight: bold; color: #666; text-align: left; padding: 8px 12px; border-bottom: 1px solid #ddd; background: #fafafa; text-transform: uppercase; letter-spacing: 0.04em; }
+td { padding: 10px 12px; border-bottom: 1px solid #f0f0f0; font-size: 13px; vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+.rank { font-size: 16px; font-weight: bold; width: 32px; text-align: center; }
+.rank.gold { color: #FFD700; }
+.rank.silver { color: #9e9e9e; }
+.rank.bronze { color: #cd7f32; }
+.player-name { font-weight: bold; font-size: 14px; }
+.player-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+.total-pts { font-size: 16px; font-weight: bold; color: #1a5c2a; text-align: right; }
+.pts-breakdown { font-size: 11px; color: #888; text-align: right; }
+.team-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.player-card { background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 12px; }
+.player-card h3 { font-size: 13px; font-weight: bold; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+.team-pill { font-size: 11px; padding: 3px 8px; border-radius: 20px; margin: 2px; display: inline-block; }
+.live-badge { background: #ffebee; color: #c62828; font-size: 10px; padding: 2px 6px; border-radius: 20px; font-weight: bold; }
+.finished-badge { background: #eee; color: #666; font-size: 10px; padding: 2px 6px; border-radius: 20px; }
+.upcoming-badge { background: #e8f5e9; color: #2e7d32; font-size: 10px; padding: 2px 6px; border-radius: 20px; }
+.match-score { font-weight: bold; font-size: 13px; }
+.loading-placeholder { text-align: center; padding: 40px; color: #888; font-size: 13px; }
+.error-box { background: #ffebee; color: #c62828; padding: 12px; border-radius: 8px; font-size: 13px; margin: 10px 0; }
+.scoring-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.scoring-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: #f9f9f9; border-radius: 8px; font-size: 13px; border: 1px solid #eee; }
+.scoring-pts { font-weight: bold; color: #1a5c2a; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>&#127942; 2026 FIFA World Cup — Family Pool</h1>
+    <div class="sub">Live scores · Auto-updating leaderboard</div>
+  </div>
+  <button class="refresh-btn" id="refreshBtn" onclick="loadAll()">&#8635; Refresh</button>
+</div>
+
+<div class="status-bar">
+  <div class="status-dot loading" id="statusDot"></div>
+  <span id="statusText">Loading match data...</span>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('leaderboard',this)">Leaderboard</div>
+  <div class="tab" onclick="switchTab('matches',this)">Matches</div>
+  <div class="tab" onclick="switchTab('rosters',this)">Rosters</div>
+  <div class="tab" onclick="switchTab('scoring',this)">Scoring</div>
+</div>
+
+<div id="tab-leaderboard">
+  <div id="leaderboardContent" class="loading-placeholder">Loading...</div>
+</div>
+<div id="tab-matches" style="display:none">
+  <div id="matchesContent" class="loading-placeholder">Loading...</div>
+</div>
+<div id="tab-rosters" style="display:none">
+  <div id="rostersContent"></div>
+</div>
+<div id="tab-scoring" style="display:none">
+  <p style="font-size:13px;color:#666;padding:4px 0 12px;">Points are automatically calculated from live match data.</p>
+  <div class="scoring-grid">
+    <div class="scoring-row"><span>Win</span><span class="scoring-pts">5 pts</span></div>
+    <div class="scoring-row"><span>Draw</span><span class="scoring-pts">2 pts</span></div>
+    <div class="scoring-row"><span>Loss</span><span class="scoring-pts">0 pts</span></div>
+    <div class="scoring-row"><span>Clean sheet win</span><span class="scoring-pts">+2 pts</span></div>
+    <div class="scoring-row"><span>Clean sheet draw (0–0)</span><span class="scoring-pts">+1 pt</span></div>
+    <div class="scoring-row"><span>Goal scored (per goal)</span><span class="scoring-pts">+0.5 pts</span></div>
+    <div class="scoring-row"><span>Semifinal appearance</span><span class="scoring-pts">+3 pts</span></div>
+    <div class="scoring-row"><span>Tournament champion</span><span class="scoring-pts">+10 pts</span></div>
+  </div>
+</div>
+
+<script>
+const PLAYERS = ["Dad","Mom","Reese","Liv","Gwen"];
+const PLAYER_COLORS = { Dad:"#DDEEFF", Mom:"#FFE4E1", Reese:"#FFF9C4", Liv:"#E8F5E9", Gwen:"#F3E5F5" };
+const PLAYER_DOT = { Dad:"#4a90d9", Mom:"#e57373", Reese:"#d4a800", Liv:"#2e7d32", Gwen:"#7b1fa2" };
+const TEAMS = {
+  Dad:   ["Argentina","Canada","Croatia","Ghana","Haiti","Japan","Jordan","Sweden","United States"],
+  Mom:   ["Austria","Cabo Verde","Egypt","Netherlands","New Zealand","Panama","Portugal","Switzerland","Uruguay"],
+  Reese: ["Australia","Belgium","Bosnia & Herzegovina","Brazil","Côte d'Ivoire","France","Saudi Arabia","Scotland","South Africa"],
+  Liv:   ["Algeria","Czechia","Congo DR","Germany","Mexico","Morocco","Senegal","Spain","Uzbekistan"],
+  Gwen:  ["Colombia","Ecuador","England","Iran","Korea Republic","Norway","Paraguay","Tunisia","Türkiye"],
+};
+
+const teamToPlayer = {};
+for (const [p, ts] of Object.entries(TEAMS)) {
+  ts.forEach(t => { teamToPlayer[t.toLowerCase()] = p; });
+}
+
+function findOwner(name) {
+  if (!name) return null;
+  let n = name.toLowerCase()
+    .replace(/ivory coast/i,"côte d'ivoire")
+    .replace(/south korea/i,"korea republic")
+    .replace(/türkiye|turkey/i,"türkiye")
+    .replace(/czechia|czech republic/i,"czechia")
+    .replace(/dr congo|congo, dr|democratic republic.*/i,"congo dr")
+    .replace(/bosnia.*/i,"bosnia & herzegovina")
+    .replace(/costa.?d.?ivoire|cote.?d.?ivoire/i,"côte d'ivoire");
+  for (const [key, player] of Object.entries(teamToPlayer)) {
+    if (n.includes(key) || key.includes(n)) return player;
+  }
+  return null;
+}
+
+function calcScores(matches) {
+  const s = {};
+  PLAYERS.forEach(p => { s[p] = {wins:0,draws:0,losses:0,goals:0,cleanSheets:0,semis:0,champion:0,total:0}; });
+  matches.forEach(m => {
+    if (m.status !== "finished" && m.status !== "live") return;
+    const h = findOwner(m.home), a = findOwner(m.away);
+    const hg = Number(m.homeGoals)||0, ag = Number(m.awayGoals)||0;
+    const processTeam = (owner, scored, conceded) => {
+      if (!owner) return;
+      s[owner].goals += scored;
+      s[owner].total += scored * 0.5;
+      if (scored > conceded) {
+        s[owner].wins++; s[owner].total += 5;
+        if (conceded === 0) { s[owner].cleanSheets++; s[owner].total += 2; }
+      } else if (scored === conceded) {
+        s[owner].draws++; s[owner].total += 2;
+        if (scored === 0) { s[owner].cleanSheets++; s[owner].total += 1; }
+      } else { s[owner].losses++; }
+    };
+    processTeam(h, hg, ag);
+    processTeam(a, ag, hg);
+    const round = (m.round||"").toLowerCase();
+    if (round.includes("semi")) {
+      [h,a].forEach(o => { if(o){s[o].semis++;s[o].total+=3;} });
+    }
+    if (round === "final" || round === "world cup final") {
+      const winner = hg > ag ? h : (ag > hg ? a : null);
+      if (winner) { s[winner].champion++; s[winner].total += 10; }
+    }
+  });
+  return s;
+}
+
+function renderLeaderboard(s) {
+  const sorted = PLAYERS.slice().sort((a,b) => s[b].total - s[a].total);
+  const rankClass = ["gold","silver","bronze","",""];
+  let html = `<table><thead><tr><th></th><th>Player</th><th>W</th><th>D</th><th>Goals</th><th>CS</th><th style="text-align:right">Total Pts</th></tr></thead><tbody>`;
+  sorted.forEach((p, i) => {
+    const st = s[p];
+    const pts = st.total % 1 === 0 ? st.total : st.total.toFixed(1);
+    html += `<tr>
+      <td><div class="rank ${rankClass[i]}">${i+1}</div></td>
+      <td><span class="player-dot" style="background:${PLAYER_DOT[p]}"></span><span class="player-name">${p}</span></td>
+      <td>${st.wins}</td><td>${st.draws}</td><td>${st.goals}</td><td>${st.cleanSheets}</td>
+      <td>
+        <div class="total-pts">${pts}</div>
+        <div class="pts-breakdown">${st.wins}W · ${st.draws}D · ${st.goals}G · ${st.cleanSheets}CS${st.semis?' · '+st.semis+'SF':''}${st.champion?' · CHAMP':''}</div>
+      </td>
+    </tr>`;
+  });
+  html += `</tbody></table>`;
+  document.getElementById("leaderboardContent").innerHTML = html;
+}
+
+function renderMatches(matches) {
+  const pool = matches.filter(m => findOwner(m.home)||findOwner(m.away));
+  if (!pool.length) {
+    document.getElementById("matchesContent").innerHTML = `<div class="loading-placeholder">No pool team matches found yet.</div>`;
+    return;
+  }
+  let html = `<table><thead><tr><th>Date</th><th>Match</th><th>Score</th><th>Round</th><th>Status</th></tr></thead><tbody>`;
+  pool.forEach(m => {
+    const ho = findOwner(m.home), ao = findOwner(m.away);
+    const hStyle = ho ? `style="color:${PLAYER_DOT[ho]};font-weight:bold"` : "";
+    const aStyle = ao ? `style="color:${PLAYER_DOT[ao]};font-weight:bold"` : "";
+    const score = (m.status==="finished"||m.status==="live") ? `${m.homeGoals}–${m.awayGoals}` : "–";
+    const badge = m.status==="finished" ? `<span class="finished-badge">FT</span>` :
+                  m.status==="live" ? `<span class="live-badge">LIVE</span>` :
+                  `<span class="upcoming-badge">${m.date||"Upcoming"}</span>`;
+    html += `<tr>
+      <td style="font-size:11px;color:#888">${m.date||""}</td>
+      <td><span ${hStyle}>${m.home}</span> vs <span ${aStyle}>${m.away}</span></td>
+      <td class="match-score">${score}</td>
+      <td style="font-size:11px;color:#888">${m.round||""}</td>
+      <td>${badge}</td>
+    </tr>`;
+  });
+  html += `</tbody></table>`;
+  document.getElementById("matchesContent").innerHTML = html;
+}
+
+function renderRosters() {
+  let html = `<div class="team-grid">`;
+  PLAYERS.forEach(p => {
+    html += `<div class="player-card"><h3><span class="player-dot" style="background:${PLAYER_DOT[p]}"></span>${p}</h3>`;
+    TEAMS[p].forEach(t => {
+      html += `<span class="team-pill" style="background:${PLAYER_COLORS[p]};color:#333;border:1px solid #ddd">${t}</span>`;
+    });
+    html += `</div>`;
+  });
+  html += `</div>`;
+  document.getElementById("rostersContent").innerHTML = html;
+}
+
+function setStatus(text, state) {
+  document.getElementById("statusText").textContent = text;
+  const dot = document.getElementById("statusDot");
+  dot.className = "status-dot" + (state==="loading"?" loading":state==="error"?" error":"");
+}
+
+async function loadAll() {
+  document.getElementById("refreshBtn").textContent = "⟳ Loading...";
+  document.getElementById("refreshBtn").disabled = true;
+  setStatus("Fetching live World Cup data...", "loading");
+  try {
+    const resp = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 1000,
+        messages: [{
+          role: "user",
+          content: `Today is June 15, 2026. The 2026 FIFA World Cup group stage is underway (started June 11, 2026).
+
+Return a JSON array of all completed FIFA World Cup 2026 matches so far. For each match include:
+- home: home team name
+- away: away team name
+- homeGoals: integer
+- awayGoals: integer
+- status: "finished", "live", or "upcoming"
+- date: "Jun 15" format
+- round: "Group Stage", "Round of 32", "Round of 16", "Quarterfinal", "Semifinal", or "Final"
+
+Return ONLY a valid JSON array, no markdown, no explanation. Omit matches you are uncertain about.`
+        }]
+      })
+    });
+    const data = await resp.json();
+    const text = (data.content||[]).map(b=>b.text||"").join("");
+    const clean = text.replace(/```json|```/g,"").trim();
+    const matches = JSON.parse(clean);
+    const s = calcScores(matches);
+    renderLeaderboard(s);
+    renderMatches(matches);
+    const finished = matches.filter(m=>m.status==="finished").length;
+    const live = matches.filter(m=>m.status==="live").length;
+    const now = new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+    setStatus(`${finished} matches complete${live?" · "+live+" live":""} · Updated ${now}`, "ok");
+  } catch(e) {
+    setStatus("Could not load data — try refreshing", "error");
+    document.getElementById("leaderboardContent").innerHTML = `<div class="error-box">Failed to load live data. Make sure you're opening this file through Claude.ai or check your connection.</div>`;
+  }
+  document.getElementById("refreshBtn").textContent = "⟳ Refresh";
+  document.getElementById("refreshBtn").disabled = false;
+}
+
+renderRosters();
+loadAll();
+</script>
+</body>
+</html>
