@@ -224,38 +224,48 @@ function setStatus(text, state) {
   dot.className = "status-dot" + (state==="loading"?" loading":state==="error"?" error":"");
 }
 
+function switchTab(tab, el) {
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  document.querySelectorAll("[id^='tab-']").forEach(t => t.style.display = "none");
+  el.classList.add("active");
+  document.getElementById("tab-" + tab).style.display = "block";
+}
+
 async function loadAll() {
   document.getElementById("refreshBtn").textContent = "⟳ Loading...";
   document.getElementById("refreshBtn").disabled = true;
   setStatus("Fetching live World Cup data...", "loading");
   try {
-    const resp = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: "claude-sonnet-4-6",
-        max_tokens: 1000,
-        messages: [{
-          role: "user",
-          content: `Today is June 15, 2026. The 2026 FIFA World Cup group stage is underway (started June 11, 2026).
-
-Return a JSON array of all completed FIFA World Cup 2026 matches so far. For each match include:
-- home: home team name
-- away: away team name
-- homeGoals: integer
-- awayGoals: integer
-- status: "finished", "live", or "upcoming"
-- date: "Jun 15" format
-- round: "Group Stage", "Round of 32", "Round of 16", "Quarterfinal", "Semifinal", or "Final"
-
-Return ONLY a valid JSON array, no markdown, no explanation. Omit matches you are uncertain about.`
-        }]
-      })
+    // Fetch from api-football.com via RapidAPI (free tier available)
+    const resp = await fetch("https://api-football-v1.p.rapidapi.com/v3/fixtures?league=1&season=2026", {
+      method: "GET",
+      headers: {
+        "x-rapidapi-key": "demo",  // Use demo key for testing; sign up at RapidAPI for full access
+        "x-rapidapi-host": "api-football-v1.p.rapidapi.com"
+      }
     });
+    
+    if (!resp.ok) {
+      throw new Error(`API Error: ${resp.status}`);
+    }
+    
     const data = await resp.json();
-    const text = (data.content||[]).map(b=>b.text||"").join("");
-    const clean = text.replace(/```json|```/g,"").trim();
-    const matches = JSON.parse(clean);
+    const fixtures = data.response || [];
+    
+    // Transform API data to match expected format
+    const matches = fixtures.map(f => {
+      const goals = f.goals || {};
+      return {
+        home: f.teams?.home?.name || "",
+        away: f.teams?.away?.name || "",
+        homeGoals: goals.home || 0,
+        awayGoals: goals.away || 0,
+        status: f.fixture?.status === "FT" ? "finished" : f.fixture?.status === "LIVE" ? "live" : "upcoming",
+        date: f.fixture?.date ? new Date(f.fixture.date).toLocaleDateString('en-US', {month:'short', day:'numeric'}) : "",
+        round: f.league?.round || ""
+      };
+    });
+    
     const s = calcScores(matches);
     renderLeaderboard(s);
     renderMatches(matches);
@@ -264,8 +274,9 @@ Return ONLY a valid JSON array, no markdown, no explanation. Omit matches you ar
     const now = new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
     setStatus(`${finished} matches complete${live?" · "+live+" live":""} · Updated ${now}`, "ok");
   } catch(e) {
+    console.error("Error loading data:", e);
     setStatus("Could not load data — try refreshing", "error");
-    document.getElementById("leaderboardContent").innerHTML = `<div class="error-box">Failed to load live data. Make sure you're opening this file through Claude.ai or check your connection.</div>`;
+    document.getElementById("leaderboardContent").innerHTML = `<div class="error-box">Failed to load live data. The demo API key is limited. Sign up at <a href="https://rapidapi.com/api-sports/api/api-football" target="_blank" style="color:#c62828;text-decoration:underline">RapidAPI</a> for full access, then update the API key in the code.</div>`;
   }
   document.getElementById("refreshBtn").textContent = "⟳ Refresh";
   document.getElementById("refreshBtn").disabled = false;
