@@ -240,7 +240,7 @@ async function loadAll() {
     const resp = await fetch("https://api-football-v1.p.rapidapi.com/v3/fixtures?league=1&season=2026", {
       method: "GET",
       headers: {
-        "x-rapidapi-key": "demo",  // Use demo key for testing; sign up at RapidAPI for full access
+        "x-rapidapi-key": "d27c293400mshe1c0bdd25a13672p1bc315jsnf3c532eb51c9",
         "x-rapidapi-host": "api-football-v1.p.rapidapi.com"
       }
     });
@@ -276,7 +276,7 @@ async function loadAll() {
   } catch(e) {
     console.error("Error loading data:", e);
     setStatus("Could not load data — try refreshing", "error");
-    document.getElementById("leaderboardContent").innerHTML = `<div class="error-box">Failed to load live data. The demo API key is limited. Sign up at <a href="https://rapidapi.com/api-sports/api/api-football" target="_blank" style="color:#c62828;text-decoration:underline">RapidAPI</a> for full access, then update the API key in the code.</div>`;
+    document.getElementById("leaderboardContent").innerHTML = `<div class="error-box">Failed to load live data. Please try again.</div>`;
   }
   document.getElementById("refreshBtn").textContent = "⟳ Refresh";
   document.getElementById("refreshBtn").disabled = false;
